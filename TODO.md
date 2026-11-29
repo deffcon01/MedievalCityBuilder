@@ -37,7 +37,7 @@
 ### 1.4 Zoning
 - [x] Zone brush.
 - [x] Zone painting.
-- [ ] Minimum zone size.
+- [x] Minimum zone size.
 - [ ] Maximum distance from road/path.
 - [ ] Terrain validation.
 - [ ] Zone persistence.

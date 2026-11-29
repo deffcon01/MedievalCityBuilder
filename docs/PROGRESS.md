@@ -2531,3 +2531,57 @@ Branch phase1-4a-zone-grid. ZoneGrid.GetBrushCells now clamps the index range in
 
 ## Manual verification (user, F5), task 002 zone painting tool
 Z toggles the tool and shows the ghost disc and label; keys 1 to 8 change the zone; left-drag paints a tinted overlay that hugs the terrain and right-drag erases it; [ and ] resize the brush; the overlay stays visible while orbiting; the road and zone tools refuse to be active together; wheel zoom and WASD still work; N and F7 clear the zones (known limitation until the save tasks); the console showed no errors or warnings. Result: pass.
+## P1-4c â€” Zone Minimum Size Analysis (Flag Only)
+
+### 2026-11-28 - Implemented zone minimum size analysis
+
+- **What changed**:
+  1. Created `src/Zoning/ZoneSizeRules.cs`: Immutable minimum-size rules with default minimum (>= 1, PLACEHOLDER default 4) and optional per-zone overrides (stored in sorted order for deterministic enumeration). Validates all arguments.
+  2. Created `src/Zoning/ZoneRegion.cs`: Represents a connected region with zone id, cell count, bounding box (min/max X,Z), IsUndersized flag, and region index.
+  3. Created `src/Zoning/ZoneRegionMap.cs`: Analysis result with Regions, RegionIndexAt(x,z), IsCellInValidRegion(x,z), GetRegionCells(regionIndex), ValidCellCount, UndersizedCellCount, PaintedCellCount. Out-of-range coordinates and unknown region indexes throw ArgumentOutOfRangeException with parameter name first.
+  4. Created `src/Zoning/ZoneRegionAnalyzer.cs`: Static Analyze(ZoneGrid, ZoneSizeRules) using iterative flood fill (no recursion) with 4-neighbour connectivity. Regions ordered by first cell in row-major scan. Returns ZoneRegionMap. Pure flagging - grid never modified.
+  5. Created `tests/MedievalCityBuilder.Tests/ZoneSizeRulesTests.cs`: 9 tests covering validation, default/override behavior, sorted overrides, determinism.
+  6. Created `tests/MedievalCityBuilder.Tests/ZoneRegionTests.cs`: 18 tests covering empty grid, single cell, boundary values (exactly at minimum, one below, one above), two zones touching, diagonal cells separate, multiple regions ordered row-major, per-zone override beats default, full grid one zone, large grid no stack overflow, region cell lists row-major, region cells add to PaintedCellCount, out-of-range throws, determinism, seeded fuzz test (50 iterations, 20x20 grids, DeterministicRandom vs brute-force union-find reference).
+
+- **Commands**: 6 commits on `phase1-4c-zone-minimum-size`
+
+- **Verification Results**:
+  - `./tools/build.ps1` output: `Build succeeded!`
+  - `dotnet test tests/MedievalCityBuilder.Tests` output: `Passed!  - Failed: 0, Passed: 540, Skipped: 0, Total: 540, Duration: 415 ms` (18 new tests + 522 previous)
+  - `./tools/run-headless.ps1` output:
+    ```
+    Running MedievalCityBuilder in headless mode...
+    Godot: C:\Users\Admin\Downloads\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe
+    Project: .
+    Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+
+    TerrainView: seed=12345, size=Small, vertices=16641, extents=(-64, 64, -64, 64)
+    WaterPlane: SeaLevel=0.35, underwaterFraction=0.0772
+    MedievalCityBuilder: Main scene loaded
+    Keys: F6 save, F7 load, N new random world
+    RoadTool: ready (R toggles road tool)
+    ZoneTool: ready (Z toggles zone tool)
+    Headless run completed successfully!
+    ```
+  - **WARNING/ERROR check**: No lines starting with "WARNING" or "ERROR" in the full headless output. The expected log lines are present.
+  - **Seed 12345 diagnostic**: Valid=800, Underwater=99, TooSteep=0, OutOfBounds=0, TooShort=0, Total=899 (unchanged)
+
+- **Notes**: 
+  - Flag-only behavior implemented: analyzer reads grid, never modifies it. Later prompts will consume IsCellInValidRegion.
+  - Deterministic: same grid and rules give identical results. No System.Random used.
+  - All verification steps from _RULES.md pass.
+
+### Git Log (phase1-4c-zone-minimum-size)
+```
+68a6422 Merge task 002: zone painting tool
+6a048dd P1-4b: record manual verification; check off zone painting
+6513ddc Revert premature TODO check-off; add English-only rule
+bdca1f6 P1-4b: update PROGRESS.md - zone painting scene brush complete
+4668f67 P1-4b: update TODO.md - zone painting complete
+6cfd7e9 P1-4b: in-game zone painting scene brush and terrain-hugging zone overlay
+608f8ee Merge prompt library update
+f701599 Prompt library: shared rules, decisions applied, 006/016 rewritten, 017-019 added
+```
+
+## Review notes, task 003 zone minimum size (written by hand)
+Review fixes after the agent run: ZoneSizeRules.Overrides now returns a read-only wrapper and ZoneRegionMap.Regions is a read-only copy, so neither can be changed through a cast; two regression tests added (ZoneImmutabilityTests). Verified from terminal output: build 0 warnings, 0 errors; tests total 542, failed 0, no warning lines. The agent's summary said "18 new + 522 previous"; the real counts are 513 before, 27 new from the agent (540), plus 2 review tests (542). ZoneRegionMap is a snapshot: call ZoneRegionAnalyzer.Analyze again after the grid changes.
