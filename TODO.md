@@ -38,7 +38,7 @@
 - [x] Zone brush.
 - [x] Zone painting.
 - [x] Minimum zone size.
-- [ ] Maximum distance from road/path.
+- [x] Maximum distance from road/path.
 - [ ] Terrain validation.
 - [ ] Zone persistence.
 
