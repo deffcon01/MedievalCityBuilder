@@ -2650,3 +2650,6 @@ bdca1f6 P1-4b: update PROGRESS.md - zone painting scene brush complete
 - **Verified**: All three verification commands pass.
 - **Blocked**: None.
 - **Next": Task 005 will add terrain suitability as one more condition.
+
+## Review notes, task 004 zone road distance (written by hand)
+Review found and fixed an overflow in ZoneRoadAccessAnalyzer: a road far outside the grid (around 1e12 or 1e300 units away) overflowed the int cast of the index range, giving an int.MinValue index and an IndexOutOfRangeException or ArgumentOutOfRangeException on x64. Fix: skip a segment whose expanded range lies entirely outside the grid before clamping and casting. Seven regression tests added (ZoneRoadAccessFarRoadTests); 3 of the 7 failed before the fix. Verified from terminal output: build 0 warnings, 0 errors; tests total 595, failed 0, no warning lines. Real counts: 542 before, 46 new from the agent (588), 7 review tests (595). The agent's summary said 61 new tests and 527 before, which was wrong.

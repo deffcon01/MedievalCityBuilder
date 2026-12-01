@@ -95,6 +95,10 @@ namespace MedievalCityBuilder.Zoning
                 double fMinZ = Math.Floor((minZ - gridMinZ) / cellSize - 0.5);
                 double fMaxZ = Math.Floor((maxZ - gridMinZ) / cellSize - 0.5);
 
+                // Skip when the range lies entirely outside the grid, BEFORE any cast (huge doubles cast differently on x64 and ARM)
+                if (fMaxX < 0.0 || fMinX > cellsX - 1.0 || fMaxZ < 0.0 || fMinZ > cellsZ - 1.0)
+                    continue;
+
                 // Clamp in double space BEFORE casting to int
                 int minXIdx = (int)Math.Max(0.0, fMinX);
                 int maxXIdx = (int)Math.Min(cellsX - 1.0, fMaxX);
